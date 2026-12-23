@@ -1,0 +1,38 @@
+name: kontrola-v4
+on: {push: {branches: ['ci/kontrola-date-mixed-v4']}}
+permissions: {contents: read}
+env: {BASE: 300d672aa0bff52845d2e2b36b1a4d0778d1a61a, FIX: d98b5c7efd05edb1beb49c482543a4e54182173d}
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    strategy: {fail-fast: false, matrix: {php: ['8.3', '8.4', '8.5', '8.6']}}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {fetch-depth: 0, persist-credentials: false}
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with: {php-version: '${{ matrix.php }}', coverage: none, tools: 'composer:v2'}
+      - run: composer install --prefer-dist --no-interaction --no-progress --ignore-platform-req=ext-xdebug
+      - name: compare
+        shell: bash -o pipefail {0}
+        run: |
+          git remote add up https://github.com/thephpleague/csv.git; git fetch -q up master
+          php -v | head -1; fail=0
+          r() { echo "RESULT $*"; }
+          stan() { vendor/bin/phpstan clear-result-cache -q; vendor/bin/phpstan analyse -c phpstan.neon --no-progress --memory-limit=1G --error-format=raw > $1 2>$1.err; r "phpstan $1 exit $?, errors $(grep -c . $1)"; }
+          git checkout -q $BASE -- src CHANGELOG.md docs; git diff --quiet $BASE -- src || fail=1
+          vendor/bin/phpunit --no-coverage --colors=never | cat > unit-master.txt; r "phpunit master exit $? $(grep -E 'Tests:|^OK \(' unit-master.txt)"
+          stan stan-master.txt
+          vendor/bin/php-cs-fixer fix --dry-run --diff --allow-risky=yes > csm.txt 2>&1; r "cs master exit $? $(grep -a Found csm.txt)"; grep -aE '^ +[0-9]+\)' csm.txt || true
+          php .github/probe/probe.php master || fail=1
+          git checkout -q $FIX -- src/Serializer/CastToDateTest.php
+          vendor/bin/phpunit --no-coverage --colors=never --filter CastToDateTest | cat > unit-mixed.txt; c=$?; r "phpunit new tests on master source exit $c $(grep 'Tests:' unit-mixed.txt)"
+          [ $c -eq 0 ] && fail=1; grep -E -A1 '^[0-9]+\)' unit-mixed.txt
+          git checkout -q $FIX -- src CHANGELOG.md docs; git diff --quiet $FIX -- src CHANGELOG.md docs || fail=1
+          php .github/probe/probe.php fix || fail=1
+          vendor/bin/phpunit --no-coverage --colors=never | cat > unit-fix.txt; c=$?; r "phpunit fix exit $c $(grep -E 'Tests:|^OK \(' unit-fix.txt)"; [ $c -eq 0 ] || { fail=1; tail -60 unit-fix.txt; }
+          vendor/bin/phpunit --no-coverage --colors=never --filter CastToDateTest --testdox | grep -iE 'calendar|mixed'
+          vendor/bin/php-cs-fixer fix --dry-run --diff --allow-risky=yes > cs.txt 2>&1; c=$?; r "cs fix exit $c $(grep -a Found cs.txt)"; grep -aE '^ +[0-9]+\)' cs.txt || true; [ $c -eq 0 ] || fail=1
+          stan stan-fix.txt
+          sort stan-master.txt > a; sort stan-fix.txt > b; if diff a b; then r "phpstan identical"; else r "phpstan DIFFERS"; fi
+          r "phpstan CastToDate lines $(grep -c CastToDate stan-fix.txt)"; tail -3 stan-fix.txt; cat stan-fix.txt.err | tail -3
+          r "fail=$fail"; exit $fail
