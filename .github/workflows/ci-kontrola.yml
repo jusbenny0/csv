@@ -1,0 +1,24 @@
+name: ci-kontrola
+on: {push: {branches: ['ci/kontrola-date-mixed']}}
+permissions: {contents: read}
+jobs:
+  t:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.3', '8.4', '8.5', '8.6']
+        ref: ['090e7b0d7520bf7d6f1554a25c182dc60373fc80', '507ad349714107e93f8fc398bb6d1c1a42c3c68e']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {ref: '${{ matrix.ref }}'}
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with: {php-version: '${{ matrix.php }}', coverage: xdebug, tools: 'composer:v2'}
+      - run: composer install --prefer-dist --no-interaction --no-progress
+      - run: composer phpunit
+        if: always()
+      - run: vendor/bin/phpstan analyse -c phpstan.neon --memory-limit=1G --no-progress --error-format=raw
+        if: always()
+      - run: composer phpcs
+        if: always()
