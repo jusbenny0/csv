@@ -33,6 +33,7 @@ All Notable changes to `Csv` will be documented in this file
 - `getRecordsAsObject()` on `Reader`, `ResultSet` and `Buffer` fills properties from the right columns when the header mapper keys are not in `0, 1, 2...` order.
 - `Statement` and `ResultSet::slice()` return no records instead of throwing `OutOfBoundsException` when the offset is past the last record of a sorted or array-backed result.
 - `CastToDate` throws a `TypeCastingFailed` exception for a date missing from the calendar, like `2024-02-31`, instead of moving it to another date.
+- `CastToDate` works with properties and arguments typed `mixed` instead of always throwing `MappingFailed`.
 
 ### Remove
 
