@@ -31,6 +31,7 @@ All Notable changes to `Csv` will be documented in this file
 - `SetField::parse()` returns `null` when none of the values belong to the enum, so that unrelated columns are no longer inferred as sets.
 - `getRecordsAsObject()` on `Reader`, `ResultSet` and `Buffer` fills properties from the right columns when the header mapper keys are not in `0, 1, 2...` order.
 - `Statement` and `ResultSet::slice()` return no records instead of throwing `OutOfBoundsException` when the offset is past the last record of a sorted or array-backed result.
+- `CastToDate` works with properties and arguments typed `mixed` instead of always throwing `MappingFailed`.
 
 ### Remove
 
